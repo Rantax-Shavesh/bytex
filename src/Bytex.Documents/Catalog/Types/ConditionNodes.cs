@@ -309,8 +309,10 @@ internal static class ConditionNodes
                 return;
             }
 
-            decimal b = ctx.IsConnected("b") ? ctx.Dec("b") ?? decimal.MinValue : P.Dec("value", 0m);
-            if (b == decimal.MinValue)
+            // A connected port that has not published yet is absent, but any decimal it does publish is a real
+            // operand - including decimal.MinValue, so absence is the null, never a sentinel value.
+            decimal? b = ctx.IsConnected("b") ? ctx.Dec("b") : P.Dec("value", 0m);
+            if (b is not { } operand)
             {
                 ctx.Set("out", false);
                 return;
@@ -319,12 +321,12 @@ internal static class ConditionNodes
             decimal tolerance = P.Dec("tolerance", 0m);
             bool result = P.Str("op", "gt") switch
             {
-                "gte" => a >= b,
-                "lt" => a < b,
-                "lte" => a <= b,
-                "eq" => Math.Abs(a - b) <= tolerance,
-                "neq" => Math.Abs(a - b) > tolerance,
-                _ => a > b,
+                "gte" => a >= operand,
+                "lt" => a < operand,
+                "lte" => a <= operand,
+                "eq" => Math.Abs(a - operand) <= tolerance,
+                "neq" => Math.Abs(a - operand) > tolerance,
+                _ => a > operand,
             };
             ctx.Set("out", result);
         }
