@@ -63,7 +63,13 @@ public sealed class TransportRecoveryTests
         VenueClock clock = new("test");
         await clock.MeasureAsync(_ => throw new TaskCanceledException("endpoint"), CancellationToken.None);
         Assert.False(clock.IsMeasured);
+
+        // The failed probe arms a bounded backoff, so the next signed request does not re-call the endpoint that
+        // just failed - recovery comes from connecting (below), or from the backoff elapsing.
         await clock.EnsureFreshAsync(_ => Task.FromResult(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()), CancellationToken.None);
+        Assert.False(clock.IsMeasured);
+
+        await clock.MeasureAsync(_ => Task.FromResult(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()), CancellationToken.None);
         Assert.True(clock.IsMeasured);
         using CancellationTokenSource stop = new();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => clock.MeasureAsync(_ =>
